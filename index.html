@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bayazit Hebelrechner</title>
+<meta name="theme-color" content="#07090d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hebelrechner">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07090d; --panel:#0f141b; --panel2:#151c25; --line:#212b37; --text:#e8eef5; --muted:#8593a3;
+  --acc:#f5b62b; --long:#3ddc84; --short:#ff4d6d; --liq:#ff8a3d; --blue:#4da3ff;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+body.hell{
+  --bg:#f3f5f8; --panel:#ffffff; --panel2:#eef1f5; --line:#d9dfe7; --text:#121820; --muted:#5b6876;
+  --acc:#c98a00; --long:#12a356; --short:#e0284a; --liq:#d86512; --blue:#1f6fd1;
+  --shadow:0 6px 20px rgba(20,30,50,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif;font-size:15px;line-height:1.45;
+  background-image:radial-gradient(circle at 15% -10%,rgba(245,182,43,.10),transparent 40%),radial-gradient(circle at 100% 0%,rgba(77,163,255,.08),transparent 40%);background-attachment:fixed;min-height:100vh}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.wrap{max-width:1100px;margin:0 auto;padding:16px 14px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--acc),#ff7a2f);display:grid;place-items:center;color:#111;font-weight:800;font-family:"JetBrains Mono";font-size:16px}
+h1{font-family:"JetBrains Mono";font-size:19px;margin:0;letter-spacing:-.3px}
+.sub{color:var(--muted);font-size:12px}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 12px;font:600 13px Inter;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}
+.tab{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:9px 15px;font:600 13px "JetBrains Mono";cursor:pointer}
+.tab.on{color:#111;background:var(--acc);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:880px){.grid.two{grid-template-columns:380px 1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.card h2{font:700 13px "JetBrains Mono";text-transform:uppercase;letter-spacing:1px;color:var(--acc);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h2::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--acc)}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px;font-weight:500}
+.inp{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 12px;font:600 16px "JetBrains Mono";outline:none}
+.inp:focus{border-color:var(--acc)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;color:var(--muted);border-radius:9px;padding:9px 6px;font:700 13px "JetBrains Mono";cursor:pointer}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 0 var(--line)}
+.seg.dir button.on[data-v=long]{background:var(--long);color:#06150c}
+.seg.dir button.on[data-v=short]{background:var(--short);color:#fff}
+.levtop{display:flex;justify-content:space-between;align-items:center}
+.levval{font:800 22px "JetBrains Mono";color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc);margin:6px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 9px;font:600 12px "JetBrains Mono";cursor:pointer}
+.chip.on{border-color:var(--acc);color:var(--acc)}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+details{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}
+summary{cursor:pointer;font:600 13px "JetBrains Mono";color:var(--muted)}
+.bento{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.bento{grid-template-columns:repeat(3,1fr)}}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px}
+.tile .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.tile .v{font:800 19px "JetBrains Mono";margin-top:3px;word-break:break-all}
+.tile .s{font-size:12px;color:var(--muted);margin-top:2px}
+.tile.big{grid-column:span 2}
+.tile.liq{border-color:color-mix(in srgb,var(--liq) 55%,var(--line));background:color-mix(in srgb,var(--liq) 8%,var(--panel2))}
+.tile.liq .v{color:var(--liq);font-size:24px}
+.pos{color:var(--long)} .neg{color:var(--short)}
+.warn{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:13px;background:color-mix(in srgb,var(--short) 12%,transparent);border:1px solid color-mix(in srgb,var(--short) 40%,transparent)}
+.ok{background:color-mix(in srgb,var(--long) 10%,transparent);border-color:color-mix(in srgb,var(--long) 40%,transparent)}
+.scale{position:relative;height:96px;margin:6px 4px 0}
+.bar{position:absolute;left:0;right:0;top:44px;height:8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line)}
+.zone{position:absolute;top:44px;height:8px;border-radius:6px}
+.mk{position:absolute;top:0;transform:translateX(-50%);text-align:center;font:700 10px "JetBrains Mono";white-space:nowrap}
+.mk .ln{width:2px;height:20px;margin:2px auto 0;border-radius:2px}
+.mk .lb{padding:2px 5px;border-radius:6px;color:#111}
+.mk.low{top:48px}.mk.low .ln{margin:0 auto 2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line);font-family:"JetBrains Mono"}
+th{color:var(--muted);font:600 11px Inter;text-transform:uppercase;letter-spacing:.5px}
+td:first-child,th:first-child{text-align:left}
+tr.cur td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.scroll{overflow-x:auto}
+.formula{font:500 12.5px "JetBrains Mono";background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;overflow-x:auto;white-space:pre}
+.info p{margin:6px 0;color:var(--muted);font-size:14px}
+.info b{color:var(--text)}
+.hide{display:none!important}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><div class="logo">x</div><div><h1>Bayazit Hebelrechner</h1><div class="sub">OKX · BingX · Bitunix · Isolated</div></div></div>
+  <button class="btn" id="theme" title="Hell/Dunkel umschalten">☀️ Hell</button>
+</header>
+
+<nav class="tabs">
+  <button class="tab on" data-t="rechner">Positions-Rechner</button>
+  <button class="tab" data-t="risiko">Risiko-Rechner</button>
+  <button class="tab" data-t="tabelle">Hebel-Tabelle</button>
+  <button class="tab" data-t="wissen">So wird gerechnet</button>
+</nav>
+
+<!-- ============ TAB 1 ============ -->
+<section id="t-rechner">
+<div class="grid two">
+  <div class="card">
+    <h2>Börse</h2>
+    <div class="seg" id="boerse"><button data-v="okx" class="on">OKX</button><button data-v="bingx">BingX</button><button data-v="bitunix">Bitunix</button></div>
+    <div class="hint" id="boerseInfo"></div>
+    <h2 style="margin-top:16px">Position</h2>
+    <div class="seg dir" id="dir"><button data-v="long" class="on">▲ Long</button><button data-v="short">▼ Short</button></div>
+
+    <div class="row2">
+      <div><label>Einstiegspreis</label><input class="inp" id="entry" inputmode="decimal" value="86.364,9"></div>
+      <div><label>Aktueller Preis (Richtpreis)</label><input class="inp" id="mark" inputmode="decimal" value="63.597,3"></div>
+    </div>
+
+    <label>Hebel</label>
+    <div class="levtop"><span class="levval" id="levShow">10x</span><input class="inp" id="levNum" inputmode="decimal" style="width:90px;text-align:center" value="10"></div>
+    <input type="range" id="lev" min="1" max="125" step="1" value="10">
+    <div class="chips" id="levChips"></div>
+
+    <label>Eingabe nach</label>
+    <div class="seg" id="mode"><button data-v="margin" class="on">Margin</button><button data-v="groesse">Größe</button><button data-v="menge">Menge</button></div>
+    <label id="valLbl">Margin (USDT/USDC)</label>
+    <input class="inp" id="val" inputmode="decimal" value="100">
+    <div class="hint" id="valHint"></div>
+
+    <div class="row2">
+      <div><label>Take Profit (optional)</label><input class="inp" id="tp" inputmode="decimal" placeholder="—"></div>
+      <div><label>Stop Loss (optional)</label><input class="inp" id="sl" inputmode="decimal" placeholder="—"></div>
+    </div>
+
+    <details>
+      <summary>⚙️ Erweitert: Margin nachschießen, MMR, Gebühren</summary>
+      <label>Zusätzliche Margin (+ nachgeschossen / – entnommen)</label>
+      <input class="inp" id="extra" inputmode="decimal" value="0">
+      <div class="row2">
+        <div><label>Wartungsmargen-Satz (%)</label><input class="inp" id="mmr" inputmode="decimal" value="0,7"></div>
+        <div><label>Gebühr je Seite (%)</label><input class="inp" id="fee" inputmode="decimal" value="0,05"></div>
+      </div>
+      <div class="hint" id="boerseHint"></div>
+      <button class="btn" id="boerseStd" style="margin-top:8px">↺ Standardwerte dieser Börse</button>
+    </details>
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn" id="bsp">📱 Beispiel: dein OKX-Short</button>
+      <button class="btn" id="reset">↺ Zurücksetzen</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Ergebnis</h2>
+      <div class="bento" id="out"></div>
+      <div id="warns"></div>
+    </div>
+    <div class="card">
+      <h2>Preis-Skala</h2>
+      <div class="scale" id="scale"></div>
+      <div class="hint">Rot = Verlustzone bis zur Liquidation · Grün = Gewinnrichtung</div>
+    </div>
+    <div class="card">
+      <h2>Zielpreise nach ROE</h2>
+      <div class="scroll"><table id="roeTab"></table></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ TAB 2 ============ -->
+<section id="t-risiko" class="hide">
+<div class="grid two">
+  <div class="card">
+    <h2>Risiko planen</h2>
+    <div class="seg dir" id="rdir"><button data-v="long" class="on">▲ Long</button><button data-v="short">▼ Short</button></div>
+    <div class="row2">
+      <div><label>Kontostand (USDT)</label><input class="inp" id="rKonto" inputmode="decimal" value="1.000"></div>
+      <div><label>Risiko pro Trade (%)</label><input class="inp" id="rPct" inputmode="decimal" value="1"></div>
+    </div>
+    <div class="row2">
+      <div><label>Einstiegspreis</label><input class="inp" id="rEntry" inputmode="decimal" value="90.000"></div>
+      <div><label>Stop Loss</label><input class="inp" id="rSl" inputmode="decimal" value="88.200"></div>
+    </div>
+    <div class="row2">
+      <div><label>Take Profit (optional)</label><input class="inp" id="rTp" inputmode="decimal" value="95.400"></div>
+      <div><label>Hebel</label><input class="inp" id="rLev" inputmode="decimal" value="10"></div>
+    </div>
+    <div class="hint">Gebühren und MMR werden aus dem Positions-Rechner übernommen.</div>
+    <button class="btn" id="rUse" style="margin-top:14px">➜ In Positions-Rechner übernehmen</button>
+  </div>
+  <div class="card">
+    <h2>Empfehlung</h2>
+    <div class="bento" id="rOut"></div>
+    <div id="rWarn"></div>
+  </div>
+</div>
+</section>
+
+<!-- ============ TAB 3 ============ -->
+<section id="t-tabelle" class="hide">
+<div class="card">
+  <h2>Liquidation je Hebel</h2>
+  <div class="hint" id="tabInfo" style="margin-bottom:10px"></div>
+  <div class="scroll"><table id="levTab"></table></div>
+</div>
+</section>
+
+<!-- ============ TAB 4 ============ -->
+<section id="t-wissen" class="hide">
+<div class="grid">
+<div class="card info">
+  <h2>Die Formeln (Isolated Margin, USDT/USDC-Kontrakte)</h2>
+  <p><b>Positionsgröße</b> = Margin × Hebel &nbsp;·&nbsp; <b>Menge</b> = Größe ÷ Einstiegspreis</p>
+  <p><b>Liquidationspreis Long</b></p>
+  <div class="formula">Liq = (Menge × Einstieg − Margin) ÷ (Menge × (1 − MMR-Satz))</div>
+  <p><b>Liquidationspreis Short</b></p>
+  <div class="formula">Liq = (Menge × Einstieg + Margin) ÷ (Menge × (1 + MMR-Satz))</div>
+  <p><b>PnL</b> = Menge × (Aktuell − Einstieg), bei Short umgekehrt. <b>ROE %</b> = PnL ÷ Anfangsmargin.</p>
+  <p><b>MMR bei OKX</b> (die große Prozentzahl rechts) ist das Margin-Verhältnis:</p>
+  <div class="formula">MMR = (Margin + PnL) ÷ (Menge × Aktuell × MMR-Satz)</div>
+  <p>Fällt sie auf <b>100 %</b>, wirst du liquidiert. Je höher, desto sicherer.</p>
+  <p><b>Break-even</b> = Preis, an dem Eröffnungs- und Schließgebühr bezahlt sind.</p>
+</div>
+<div class="card info">
+  <h2>Gut zu wissen</h2>
+  <p>• <b>Margin nachschießen</b> (das ⊕ bei OKX) schiebt den Liquidationspreis weiter weg – der ROE bezieht sich aber weiter auf die Anfangsmargin.</p>
+  <p>• <b>Faustregel:</b> Bei 10x reicht grob eine Bewegung von ca. 9–10 % gegen dich bis zur Liquidation, bei 50x nur ca. 1,5 %, bei 100x ca. 0,3 %.</p>
+  <p>• Der Stop Loss sollte <b>immer vor</b> dem Liquidationspreis liegen.</p>
+  <p>• Die Börse rechnet mit Staffeln (größere Positionen = höherer MMR-Satz) und Funding-Gebühren. Der Rechner zeigt deshalb sehr genaue, aber keine centgenauen Werte.</p>
+  <p>• Dies ist ein Rechenwerkzeug, keine Anlageberatung.</p>
+</div>
+</div>
+</section>
+
+<footer class="mono">Bayazit Hebelrechner · Kompass Dark</footer>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+function num(s){
+  if(s==null)return NaN; s=String(s).trim().replace(/\s|€|\$/g,''); if(!s)return NaN;
+  const neg=s.startsWith('-'); if(neg||s.startsWith('+'))s=s.slice(1);
+  if(s.includes(',')&&s.includes('.')){ s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,''); }
+  else if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,'');
+  const v=parseFloat(s); return neg?-v:v;
+}
+function f(v,d){ if(!isFinite(v))return '—'; return v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function fp(v){ if(!isFinite(v))return '—'; const a=Math.abs(v); const d=a>=1000?1:a>=10?2:a>=1?3:a>=0.01?5:7; return f(v,d); }
+function fm(v){ return f(v,2); }
+function fq(v){ if(!isFinite(v))return '—'; const a=Math.abs(v); return f(v,a>=100?2:a>=1?4:6); }
+function sg(v,txt){ return `<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${txt}</span>`; }
+
+// ---------- Zustand ----------
+const ids=['entry','mark','levNum','val','tp','sl','extra','mmr','fee','rKonto','rPct','rEntry','rSl','rTp','rLev'];
+let dir='long', mode='margin', rdir='long';
+
+function segInit(id,cb){ $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{ $(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); cb(b.dataset.v); calc(); }); }
+function segSet(id,v){ $(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===v)); }
+// ---------- Börsen ----------
+const BOERSEN={
+  okx:{name:'OKX',mmr:'0,7',fee:'0,05',hint:'OKX: 0,7 % passt zu deinen echten OKX-Positionen (Screenshot). Taker 0,05 %, Maker 0,02 %.'},
+  bingx:{name:'BingX',mmr:'0,45',fee:'0,05',hint:'BingX: MMR-Satz 0,4 % + 0,05 % Schließgebühr = 0,45 %. Taker 0,05 %, Maker 0,02 %. Wegen des Doppelpreis-Systems liquidiert BingX manchmal etwas später.'},
+  bitunix:{name:'Bitunix',mmr:'0,5',fee:'0,06',hint:'Bitunix: Taker 0,06 %, Maker 0,02 % (Grundstufe). Der MMR-Satz 0,5 % ist ein Schätzwert – bitte einmal mit einer echten Position abgleichen.'}
+};
+let boerse='okx';
+function boerseWerte(){ try{ return JSON.parse(store.get('hr_boersen')||'{}'); }catch(e){ return {}; } }
+function boerseLaden(b){
+  boerse=b; segSet('boerse',b); const eig=boerseWerte()[b]||{}; const d=BOERSEN[b];
+  $('mmr').value=eig.mmr||d.mmr; $('fee').value=eig.fee||d.fee;
+  $('boerseHint').textContent=d.hint;
+  boerseInfoZeigen();
+}
+function boerseInfoZeigen(){ const eig=boerseWerte()[boerse]; $('boerseInfo').textContent=`MMR-Satz ${$('mmr').value} % · Gebühr ${$('fee').value} %`+(eig?' · eigene Werte gespeichert':' · Standardwerte'); }
+function boerseSpeichern(){ const all=boerseWerte(); const d=BOERSEN[boerse];
+  if($('mmr').value===d.mmr && $('fee').value===d.fee) delete all[boerse]; else all[boerse]={mmr:$('mmr').value,fee:$('fee').value};
+  store.set('hr_boersen',JSON.stringify(all)); boerseInfoZeigen(); }
+$('boerse').querySelectorAll('button').forEach(b=>b.onclick=()=>{ boerseLaden(b.dataset.v); calc(); });
+$('mmr').addEventListener('input',boerseSpeichern); $('fee').addEventListener('input',boerseSpeichern);
+$('boerseStd').onclick=()=>{ const all=boerseWerte(); delete all[boerse]; store.set('hr_boersen',JSON.stringify(all)); boerseLaden(boerse); calc(); };
+
+segInit('dir',v=>dir=v); segInit('mode',v=>{ convertMode(v); mode=v; }); segInit('rdir',v=>rdir=v);
+
+const chipLev=[2,3,5,10,20,25,50,75,100,125];
+$('levChips').innerHTML=chipLev.map(l=>`<button class="chip" data-l="${l}">${l}x</button>`).join('');
+$('levChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{ setLev(+c.dataset.l); });
+function setLev(l){ l=Math.max(1,Math.min(200,l||1)); $('lev').value=Math.min(125,l); $('levNum').value=String(l).replace('.',','); calc(); }
+$('lev').oninput=()=>{ $('levNum').value=$('lev').value; calc(); };
+
+function convertMode(newMode){ // Wert umrechnen, damit die Position gleich bleibt
+  const c=core(); if(!c)return;
+  const v= newMode==='margin'? c.IM : newMode==='groesse'? c.N : c.Q;
+  $('val').value = newMode==='menge'? fq(v) : fm(v);
+}
+
+ids.forEach(i=>$(i).addEventListener('input',calc));
+
+function params(){
+  return {E:num($('entry').value),P:num($('mark').value),L:num($('levNum').value),V:num($('val').value),
+    tp:num($('tp').value),sl:num($('sl').value),X:num($('extra').value)||0,mmr:(num($('mmr').value)||0)/100,fee:(num($('fee').value)||0)/100};
+}
+function liqPrice(d,E,Q,M,mmr){
+  if(d==='long'){ const l=(Q*E-M)/(Q*(1-mmr)); return l>0?l:0; }
+  return (Q*E+M)/(Q*(1+mmr));
+}
+function core(){
+  const p=params(); if(!(p.E>0&&p.L>0&&p.V>0))return null;
+  let N,Q; if(mode==='margin'){N=p.V*p.L;Q=N/p.E;} else if(mode==='groesse'){N=p.V;Q=N/p.E;} else {Q=p.V;N=Q*p.E;}
+  const IM=N/p.L, M=IM+p.X; return {...p,N,Q,IM,M};
+}
+
+function tile(k,v,s,cls){ return `<div class="tile ${cls||''}"><div class="k">${k}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`; }
+
+function calc(){
+  const L=num($('levNum').value)||1; $('levShow').textContent=f(L,L%1?1:0)+'x';
+  if(L<=125) $('lev').value=L;
+  $('levChips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',+c.dataset.l===L));
+  $('valLbl').textContent= mode==='margin'?'Margin (USDT/USDC)':mode==='groesse'?'Positionsgröße (USDT/USDC, zum Einstiegspreis)':'Menge (Coins, z. B. BTC)';
+  save();
+  const c=core(); const out=$('out'), w=$('warns');
+  if(!c){ out.innerHTML='<div class="hint">Bitte Einstiegspreis, Hebel und Betrag eingeben.</div>'; w.innerHTML=''; $('scale').innerHTML=''; $('roeTab').innerHTML=''; tabelle(); risiko(); return; }
+  const s=dir==='long'?1:-1, P=c.P>0?c.P:c.E;
+  $('valHint').textContent= mode==='margin'?`= Größe ${fm(c.N)} · Menge ${fq(c.Q)}` : mode==='groesse'?`= Margin ${fm(c.IM)} · Menge ${fq(c.Q)}` : `= Größe ${fm(c.N)} · Margin ${fm(c.IM)}`;
+  const liq=liqPrice(dir,c.E,c.Q,c.M,c.mmr);
+  const dEntry=(liq-c.E)/c.E*100, dMark=(liq-P)/P*100;
+  const pnl=c.Q*(P-c.E)*s, roe=pnl/c.IM*100;
+  const feeOpen=c.N*c.fee, feeClose=c.Q*P*c.fee, net=pnl-feeOpen-feeClose;
+  const eq=c.M+pnl, ratio=eq/(c.Q*P*c.mmr)*100;
+  const be= dir==='long'? c.E*(1+c.fee)/(1-c.fee) : c.E*(1-c.fee)/(1+c.fee);
+  let h='';
+  h+=tile('Liquidationspreis',liq>0?fp(liq):'keine', liq>0?`${dEntry>=0?'+':''}${f(dEntry,2)} % vom Einstieg · ${dMark>=0?'+':''}${f(dMark,2)} % vom aktuellen Preis`:'Margin deckt die ganze Position','liq big');
+  h+=tile('MMR (wie OKX)', isFinite(ratio)?f(ratio,2)+' %':'—', ratio<=100?'⚠️ Liquidation':ratio<300?'knapp':'sicher');
+  h+=tile('PnL (unrealisiert)', sg(pnl,fm(pnl)), 'ROE '+sg(roe,f(roe,2)+' %'));
+  h+=tile('PnL nach Gebühren', sg(net,fm(net)), 'Gebühren '+fm(feeOpen+feeClose));
+  h+=tile('Anfangsmargin', fm(c.IM), c.X?`+ ${fm(c.X)} nachgeschossen = ${fm(c.M)}`:'= Größe ÷ Hebel');
+  h+=tile('Größe (Einstieg)', fm(c.N), 'Menge '+fq(c.Q));
+  h+=tile('Größe (aktuell)', fm(c.Q*P), 'wie OKX „Größe“');
+  h+=tile('Break-even', fp(be), 'inkl. Gebühren');
+  h+=tile('Bewegung bis Liq', liq>0?f(Math.abs(dEntry),2)+' %':'—', 'vom Einstieg aus');
+  h+=tile('Wartungsmargin', fm(c.Q*P*c.mmr), 'Mindest-Kapital jetzt');
+  let warns='';
+  const has=v=>isFinite(v)&&v>0;
+  if(has(c.tp)){ const g=c.Q*(c.tp-c.E)*s - feeOpen - c.Q*c.tp*c.fee; h+=tile('Bei Take Profit', sg(g,fm(g)), 'ROE '+sg(g/c.IM*100,f(g/c.IM*100,1)+' %'));
+    if((c.tp-c.E)*s<=0) warns+=`<div class="warn">⚠️ Der Take Profit liegt auf der falschen Seite vom Einstieg.</div>`; }
+  if(has(c.sl)){ const l=c.Q*(c.sl-c.E)*s - feeOpen - c.Q*c.sl*c.fee; h+=tile('Bei Stop Loss', sg(l,fm(l)), 'ROE '+sg(l/c.IM*100,f(l/c.IM*100,1)+' %'));
+    if((c.sl-c.E)*s>=0) warns+=`<div class="warn">⚠️ Der Stop Loss liegt auf der falschen Seite vom Einstieg.</div>`;
+    else if(liq>0 && (dir==='long'? c.sl<=liq : c.sl>=liq)) warns+=`<div class="warn">🚨 Der Stop Loss liegt <b>hinter</b> dem Liquidationspreis – du wirst vorher liquidiert! Hebel senken oder Margin nachschießen.</div>`;
+    else if(liq>0) warns+=`<div class="warn ok">✅ Stop Loss liegt vor der Liquidation (Puffer ${f(Math.abs((liq-c.sl)/c.sl*100),2)} %).</div>`;
+  }
+  if(has(c.tp)&&has(c.sl)){ const g=Math.abs(c.tp-c.E), r=Math.abs(c.E-c.sl); h+=tile('Chance / Risiko', r? '1 : '+f(g/r,2):'—', 'CRV'); }
+  if(ratio<=100) warns+=`<div class="warn">🚨 Beim aktuellen Preis wäre die Position bereits liquidiert.</div>`;
+  if(c.L>50) warns+=`<div class="warn">⚠️ Sehr hoher Hebel: schon kleine Bewegungen von ca. ${f(Math.abs(dEntry),2)} % liquidieren die Position.</div>`;
+  out.innerHTML=h; w.innerHTML=warns;
+  skala({E:c.E,P,liq,tp:c.tp,sl:c.sl,be});
+  roeTabelle(c);
+  tabelle(); risiko();
+}
+
+function skala(o){
+  const pts=[{n:'Liq',v:o.liq,c:'var(--liq)'},{n:'Einstieg',v:o.E,c:'var(--acc)'},{n:'Aktuell',v:o.P,c:'var(--blue)'},{n:'TP',v:o.tp,c:'var(--long)'},{n:'SL',v:o.sl,c:'var(--short)'}].filter(p=>isFinite(p.v)&&p.v>0);
+  if(pts.length<2){ $('scale').innerHTML=''; return; }
+  let lo=Math.min(...pts.map(p=>p.v)), hi=Math.max(...pts.map(p=>p.v)); const pad=(hi-lo)*.08||hi*.02; lo-=pad; hi+=pad;
+  const x=v=>(v-lo)/(hi-lo)*100;
+  let h='<div class="bar"></div>';
+  if(o.liq>0){ const a=Math.min(x(o.liq),x(o.E)), b=Math.max(x(o.liq),x(o.E)); h+=`<div class="zone" style="left:${a}%;width:${b-a}%;background:color-mix(in srgb,var(--short) 45%,transparent)"></div>`;
+    const g= dir==='long'? [x(o.E),100] : [0,x(o.E)]; h+=`<div class="zone" style="left:${g[0]}%;width:${g[1]-g[0]}%;background:color-mix(in srgb,var(--long) 35%,transparent)"></div>`; }
+  pts.sort((a,b)=>a.v-b.v).forEach((p,i)=>{ const low=i%2===1; const ln=`<div class="ln" style="background:${p.c}"></div>`, lb=`<div class="lb" style="background:${p.c}">${p.n} ${fp(p.v)}</div>`;
+    const left=Math.max(6,Math.min(94,x(p.v)));
+    h+=`<div class="mk ${low?'low':''}" style="left:${left}%">${low?ln+lb:lb+ln}</div>`; });
+  $('scale').innerHTML=h;
+}
+
+function roeTabelle(c){
+  const s=dir==='long'?1:-1; const list=[-75,-50,-25,25,50,100,200,300,500];
+  let h='<tr><th>ROE</th><th>Zielpreis</th><th>Bewegung</th><th>PnL</th></tr>';
+  list.forEach(r=>{ const pnl=c.IM*r/100; const price=c.E+s*pnl/c.Q; if(price<=0)return;
+    h+=`<tr><td>${sg(r,r+' %')}</td><td>${fp(price)}</td><td>${f((price-c.E)/c.E*100,2)} %</td><td>${sg(pnl,fm(pnl))}</td></tr>`; });
+  $('roeTab').innerHTML=h;
+}
+
+function tabelle(){
+  const c=core(); if(!c){ $('levTab').innerHTML=''; return; }
+  $('tabInfo').innerHTML=`${BOERSEN[boerse].name} · ${dir==='long'?'Long':'Short'} · Einstieg ${fp(c.E)} · Positionsgröße ${fm(c.N)} · MMR-Satz ${f(c.mmr*100,2)} %`;
+  const levs=[1,2,3,5,10,15,20,25,30,40,50,75,100,125];
+  let h='<tr><th>Hebel</th><th>Margin</th><th>Liq-Preis</th><th>Abstand</th></tr>';
+  levs.forEach(L=>{ const IM=c.N/L; const liq=liqPrice(dir,c.E,c.Q,IM,c.mmr); const d=(liq-c.E)/c.E*100;
+    h+=`<tr class="${L===c.L?'cur':''}"><td>${L}x</td><td>${fm(IM)}</td><td style="color:var(--liq)">${liq>0?fp(liq):'keine'}</td><td>${liq>0?f(d,2)+' %':'—'}</td></tr>`; });
+  $('levTab').innerHTML=h;
+}
+
+function risiko(){
+  const p=params(); const K=num($('rKonto').value), pct=num($('rPct').value)/100, E=num($('rEntry').value), SL=num($('rSl').value), TP=num($('rTp').value), L=num($('rLev').value)||1;
+  const out=$('rOut'), w=$('rWarn');
+  if(!(K>0&&pct>0&&E>0&&SL>0)){ out.innerHTML='<div class="hint">Bitte Kontostand, Risiko, Einstieg und Stop Loss eingeben.</div>'; w.innerHTML=''; return; }
+  const s=rdir==='long'?1:-1; const dist=(E-SL)/E*s; // positiv = richtig
+  if(dist<=0){ out.innerHTML=''; w.innerHTML='<div class="warn">⚠️ Der Stop Loss muss bei Long unter, bei Short über dem Einstieg liegen.</div>'; return; }
+  const risk=K*pct; const lossPerNotional=dist + p.fee + p.fee*(1-dist);
+  const N=risk/lossPerNotional, Q=N/E, IM=N/L;
+  const liq=liqPrice(rdir,E,Q,IM,p.mmr);
+  const maxLev=Math.floor(1/(dist*(rdir==='long'?(1-p.mmr):(1+p.mmr))+p.mmr));
+  let h='';
+  h+=tile('Positionsgröße',fm(N),'Menge '+fq(Q),'big');
+  h+=tile('Nötige Margin',fm(IM),`bei ${f(L,0)}x · ${f(IM/K*100,1)} % vom Konto`);
+  h+=tile('Max. Verlust',`<span class="neg">-${fm(risk)}</span>`,'inkl. Gebühren');
+  h+=tile('Abstand Stop',f(dist*100,2)+' %','vom Einstieg');
+  h+=tile('Liquidation',fp(liq),'bei diesem Hebel','liq');
+  h+=tile('Max. sinnvoller Hebel',maxLev+'x','Liq liegt noch hinter dem SL');
+  if(isFinite(TP)&&TP>0){ const g=Q*(TP-E)*s - N*p.fee - Q*TP*p.fee; h+=tile('Gewinn bei TP',sg(g,fm(g)),'CRV 1 : '+f(Math.abs(TP-E)/Math.abs(E-SL),2)); }
+  out.innerHTML=h;
+  let warn='';
+  if(IM>K) warn+=`<div class="warn">⚠️ Die nötige Margin ist größer als dein Konto – Hebel erhöhen oder Risiko senken.</div>`;
+  if(L>maxLev) warn+=`<div class="warn">🚨 Bei ${f(L,0)}x wirst du liquidiert, bevor der Stop Loss greift. Maximal ${maxLev}x verwenden.</div>`;
+  else warn+=`<div class="warn ok">✅ Hebel passt: Der Stop Loss greift vor der Liquidation.</div>`;
+  w.innerHTML=warn;
+  $('rUse').onclick=()=>{ dir=rdir; segSet('dir',dir); mode='groesse'; segSet('mode','groesse');
+    $('entry').value=fp(E); $('mark').value=fp(E); $('levNum').value=f(L,0); $('val').value=fm(N); $('sl').value=fp(SL); $('tp').value=isFinite(TP)?fp(TP):''; showTab('rechner'); calc(); };
+}
+
+// ---------- Tabs, Theme, Speichern ----------
+function showTab(t){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); ['rechner','risiko','tabelle','wissen'].forEach(x=>$('t-'+x).classList.toggle('hide',x!==t)); store.set('hr_tab',t); }
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+function theme(h){ document.body.classList.toggle('hell',h); $('theme').textContent=h?'🌙 Dunkel':'☀️ Hell'; store.set('hr_theme',h?'hell':'dunkel'); }
+$('theme').onclick=()=>theme(!document.body.classList.contains('hell'));
+
+function save(){ const o={dir,mode,rdir,boerse}; ids.forEach(i=>o[i]=$(i).value); store.set('hr_state',JSON.stringify(o)); }
+function load(){ try{ const o=JSON.parse(store.get('hr_state')||'null'); if(!o)return; ids.forEach(i=>{ if(o[i]!=null)$(i).value=o[i]; }); dir=o.dir||dir; mode=o.mode||mode; rdir=o.rdir||rdir; if(o.boerse&&BOERSEN[o.boerse])boerse=o.boerse; segSet('dir',dir); segSet('mode',mode); segSet('rdir',rdir);}catch(e){} }
+
+$('bsp').onclick=()=>{ dir='short'; segSet('dir','short'); mode='menge'; segSet('mode','menge');
+  $('entry').value='86.364,9'; $('mark').value='63.597,3'; $('levNum').value='10'; $('val').value='0,0064'; $('extra').value='0'; boerseLaden('okx'); $('tp').value=''; $('sl').value=''; calc(); };
+$('reset').onclick=()=>{ dir='long'; segSet('dir','long'); mode='margin'; segSet('mode','margin');
+  $('entry').value='90.000'; $('mark').value='90.000'; $('levNum').value='10'; $('val').value='100'; $('extra').value='0'; boerseLaden(boerse); $('tp').value=''; $('sl').value=''; calc(); };
+
+theme(store.get('hr_theme')==='hell');
+load(); boerseLaden(boerse); showTab(store.get('hr_tab')||'rechner');
+if(!store.get('hr_state')) $('bsp').onclick(); else calc();
+</script>
+</body>
+</html>

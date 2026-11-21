@@ -90,6 +90,26 @@ tr.cur td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .formula{font:500 12.5px "JetBrains Mono";background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;overflow-x:auto;white-space:pre}
 .info p{margin:6px 0;color:var(--muted);font-size:14px}
 .info b{color:var(--text)}
+.btn.acc{background:var(--acc);color:#111;border-color:var(--acc)}
+.btn.rot{color:var(--short);border-color:color-mix(in srgb,var(--short) 50%,var(--line))}
+.panel{margin-top:12px;background:var(--panel2);border:1px solid var(--acc);border-radius:14px;padding:12px}
+.pk{background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--f,var(--acc));border-radius:14px;padding:14px;margin-bottom:10px}
+.pk-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.pk-name{font:800 17px "JetBrains Mono"}
+.bd{display:inline-block;font:700 11px "JetBrains Mono";padding:3px 7px;border-radius:6px;margin:4px 4px 0 0;background:var(--panel);border:1px solid var(--line)}
+.bd.long{background:var(--long);color:#06150c;border-color:var(--long)} .bd.short{background:var(--short);color:#fff;border-color:var(--short)}
+.pk-pnl{text-align:right;font:800 18px "JetBrains Mono"}
+.pk-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 12px;margin-top:10px}
+@media(min-width:640px){.pk-grid{grid-template-columns:repeat(4,1fr)}}
+.pk-grid .k{font-size:11px;color:var(--muted)} .pk-grid .v{font:700 14px "JetBrains Mono"}
+.pk-akt{display:flex;gap:8px;align-items:center;margin-top:10px}
+.pk-akt .inp{padding:8px 10px;font-size:15px}
+.pk-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pk-btns .btn{padding:7px 10px;font-size:12px}
+.pk-notiz{margin-top:8px;font-size:13px;color:var(--muted);font-style:italic}
+.leer{text-align:center;color:var(--muted);padding:24px 8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--panel);border:1px solid var(--acc);color:var(--text);padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:var(--shadow);transition:transform .25s;z-index:50;max-width:90vw}
+#toast.an{transform:translateX(-50%) translateY(0)}
 .hide{display:none!important}
 footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
 </style>
@@ -103,6 +123,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
 
 <nav class="tabs">
   <button class="tab on" data-t="rechner">Positions-Rechner</button>
+  <button class="tab" data-t="positionen">Meine Positionen</button>
   <button class="tab" data-t="risiko">Risiko-Rechner</button>
   <button class="tab" data-t="tabelle">Hebel-Tabelle</button>
   <button class="tab" data-t="wissen">So wird gerechnet</button>
@@ -116,6 +137,8 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
     <div class="seg" id="boerse"><button data-v="okx" class="on">OKX</button><button data-v="bingx">BingX</button><button data-v="bitunix">Bitunix</button></div>
     <div class="hint" id="boerseInfo"></div>
     <h2 style="margin-top:16px">Position</h2>
+    <label style="margin-top:0">Coin / Symbol</label>
+    <input class="inp" id="coin" value="BTCUSDT" autocapitalize="characters" style="margin-bottom:10px">
     <div class="seg dir" id="dir"><button data-v="long" class="on">▲ Long</button><button data-v="short">▼ Short</button></div>
 
     <div class="row2">
@@ -151,8 +174,19 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
       <button class="btn" id="boerseStd" style="margin-top:8px">↺ Standardwerte dieser Börse</button>
     </details>
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      <button class="btn acc" id="speichern">💾 Position speichern</button>
       <button class="btn" id="bsp">📱 Beispiel: dein OKX-Short</button>
       <button class="btn" id="reset">↺ Zurücksetzen</button>
+    </div>
+    <div id="spPanel" class="panel hide">
+      <div class="hint" id="spInfo" style="margin-top:0"></div>
+      <label>Notiz (optional)</label>
+      <input class="inp" id="spNotiz" placeholder="z. B. Short am Widerstand, SK-System" style="font-family:Inter;font-size:15px">
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn acc" id="spNeu">✓ Als neue Position speichern</button>
+        <button class="btn hide" id="spUpd">↻ Geladene Position aktualisieren</button>
+        <button class="btn" id="spAbbr">Abbrechen</button>
+      </div>
     </div>
   </div>
 
@@ -171,6 +205,38 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
       <h2>Zielpreise nach ROE</h2>
       <div class="scroll"><table id="roeTab"></table></div>
     </div>
+  </div>
+</div>
+</section>
+
+<!-- ============ POSITIONEN ============ -->
+<section id="t-positionen" class="hide">
+<div class="grid">
+  <div class="card">
+    <h2>Übersicht</h2>
+    <div class="bento" id="posSum"></div>
+    <div id="posErinnerung"></div>
+  </div>
+  <div class="card">
+    <h2>Meine Positionen</h2>
+    <div class="seg" id="posFilter"><button data-v="offen" class="on">Offen</button><button data-v="zu">Geschlossen</button></div>
+    <div class="hint">Trag bei offenen Positionen den aktuellen Preis ein – PnL, ROE und Abstand zur Liquidation werden sofort neu berechnet.</div>
+    <div id="posListe" style="margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <h2>Sicherung</h2>
+    <div class="hint" style="margin-top:0">Deine Positionen liegen nur auf diesem Gerät, in diesem Browser. Speichere ab und zu eine Sicherung – damit kannst du sie auch auf ein anderes Gerät holen.</div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button class="btn acc" id="bkDatei">⬇️ Sicherung als Datei</button>
+      <button class="btn" id="bkKopie">📋 Sicherung kopieren</button>
+      <label class="btn" style="margin:0;display:inline-block">📂 Sicherung laden<input type="file" id="bkLaden" accept=".json,application/json,text/plain" class="hide"></label>
+    </div>
+    <details>
+      <summary>Kopierte Sicherung einfügen</summary>
+      <textarea class="inp" id="bkText" rows="4" style="font-size:12px;margin-top:8px" placeholder="Hier den kopierten Sicherungs-Text einfügen"></textarea>
+      <button class="btn" id="bkTextLaden" style="margin-top:8px">Einfügen und laden</button>
+    </details>
+    <div class="hint" id="bkInfo"></div>
   </div>
 </div>
 </section>
@@ -240,6 +306,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
 </div>
 </section>
 
+<div id="toast"></div>
 <footer class="mono">Bayazit Hebelrechner · Kompass Dark</footer>
 </div>
 
@@ -262,7 +329,7 @@ function fq(v){ if(!isFinite(v))return '—'; const a=Math.abs(v); return f(v,a>
 function sg(v,txt){ return `<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${txt}</span>`; }
 
 // ---------- Zustand ----------
-const ids=['entry','mark','levNum','val','tp','sl','extra','mmr','fee','rKonto','rPct','rEntry','rSl','rTp','rLev'];
+const ids=['coin','entry','mark','levNum','val','tp','sl','extra','mmr','fee','rKonto','rPct','rEntry','rSl','rTp','rLev'];
 let dir='long', mode='margin', rdir='long';
 
 function segInit(id,cb){ $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{ $(id).querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); cb(b.dataset.v); calc(); }); }
@@ -426,8 +493,155 @@ function risiko(){
     $('entry').value=fp(E); $('mark').value=fp(E); $('levNum').value=f(L,0); $('val').value=fm(N); $('sl').value=fp(SL); $('tp').value=isFinite(TP)?fp(TP):''; showTab('rechner'); calc(); };
 }
 
+
+// ---------- Meine Positionen ----------
+const POS_KEY='hr_positionen';
+let posFilter='offen', geladenId=null;
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('an'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('an'),2600); }
+function posAlle(){ try{ const l=JSON.parse(store.get(POS_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }
+function posSetzen(l){ store.set(POS_KEY,JSON.stringify(l)); }
+function esc(t){ return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function datum(iso){ try{ return new Date(iso).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+function feldDaten(){ const d={dir,mode,boerse}; ['entry','mark','levNum','val','tp','sl','extra','mmr','fee'].forEach(i=>d[i]=$(i).value); return d; }
+function rechnePos(p,preis){
+  const d=p.d, E=num(d.entry), L=num(d.levNum)||1, V=num(d.val), X=num(d.extra)||0, mmr=(num(d.mmr)||0)/100, fee=(num(d.fee)||0)/100;
+  let N,Q; if(d.mode==='margin'){N=V*L;Q=N/E;} else if(d.mode==='groesse'){N=V;Q=N/E;} else {Q=V;N=Q*E;}
+  const IM=N/L, M=IM+X, s=d.dir==='long'?1:-1, liq=liqPrice(d.dir,E,Q,M,mmr);
+  const P=preis>0?preis:E, pnl=Q*(P-E)*s, net=pnl-N*fee-Q*P*fee;
+  return {E,L,N,Q,IM,M,liq,P,pnl,net,roe:pnl/IM*100,ratio:(M+pnl)/(Q*P*mmr)*100,dLiq:liq>0?(liq-P)/P*100:NaN,tp:num(d.tp),sl:num(d.sl)};
+}
+
+$('speichern').onclick=()=>{
+  const c=core(); if(!c){ toast('Bitte zuerst Einstieg, Hebel und Betrag eingeben.'); return; }
+  const coin=($('coin').value||'').trim().toUpperCase()||'COIN';
+  $('spInfo').innerHTML=`<b>${esc(coin)}</b> · ${dir==='long'?'Long':'Short'} · ${BOERSEN[boerse].name} · ${f(c.L,0)}x · Einstieg ${fp(c.E)} · Margin ${fm(c.M)}`;
+  const g=geladenId&&posAlle().find(p=>p.id===geladenId);
+  $('spUpd').classList.toggle('hide',!g); if(g) $('spNotiz').value=g.notiz||''; 
+  $('spPanel').classList.remove('hide'); $('spNotiz').focus();
+};
+$('spAbbr').onclick=()=>$('spPanel').classList.add('hide');
+$('spNeu').onclick=()=>{
+  const l=posAlle(); const id='p'+Date.now();
+  l.push({id,coin:($('coin').value||'').trim().toUpperCase()||'COIN',notiz:$('spNotiz').value.trim(),erstellt:new Date().toISOString(),status:'offen',preis:$('mark').value||$('entry').value,d:feldDaten()});
+  posSetzen(l); geladenId=id; $('spPanel').classList.add('hide'); $('spNotiz').value=''; toast('💾 Position gespeichert – unter „Meine Positionen“'); posZeichnen();
+};
+$('spUpd').onclick=()=>{
+  const l=posAlle(); const p=l.find(x=>x.id===geladenId); if(!p)return;
+  p.coin=($('coin').value||'').trim().toUpperCase()||p.coin; p.notiz=$('spNotiz').value.trim(); p.d=feldDaten(); p.preis=$('mark').value||p.preis; p.geaendert=new Date().toISOString();
+  posSetzen(l); $('spPanel').classList.add('hide'); toast('↻ Position aktualisiert'); posZeichnen();
+};
+
+function posInRechner(id){
+  const p=posAlle().find(x=>x.id===id); if(!p)return; const d=p.d;
+  dir=d.dir; mode=d.mode; segSet('dir',dir); segSet('mode',mode);
+  if(BOERSEN[d.boerse]){ boerse=d.boerse; segSet('boerse',boerse); $('boerseHint').textContent=BOERSEN[boerse].hint; }
+  ['entry','levNum','val','tp','sl','extra','mmr','fee'].forEach(i=>$(i).value=d[i]??'');
+  $('mark').value=p.preis||d.mark||''; $('coin').value=p.coin;
+  boerseInfoZeigen(); geladenId=id; showTab('rechner'); calc(); window.scrollTo(0,0); toast('Position in den Rechner geladen');
+}
+
+function posKarte(p){
+  const r=rechnePos(p, p.status==='zu'? num(p.ausstieg) : num(p.preis));
+  const d=p.d, farbe=d.dir==='long'?'var(--long)':'var(--short)';
+  const kopf=`<div class="pk-top"><div><div class="pk-name">${esc(p.coin)}</div>
+    <span class="bd ${d.dir}">${d.dir==='long'?'▲ Long':'▼ Short'}</span><span class="bd">${esc(BOERSEN[d.boerse]?.name||d.boerse)}</span><span class="bd">${f(r.L,r.L%1?1:0)}x</span><span class="bd">${datum(p.erstellt)}</span></div>`;
+  if(p.status==='zu'){
+    const e=p.ergebnis;
+    return `<div class="pk" style="--f:${farbe}">${kopf}<div class="pk-pnl">${sg(e,fm(e))}<div class="hint" style="margin:0">ROE ${sg(e/r.IM*100,f(e/r.IM*100,2)+' %')}</div></div></div>
+      <div class="pk-grid"><div><div class="k">Einstieg</div><div class="v">${fp(r.E)}</div></div><div><div class="k">Ausstieg</div><div class="v">${fp(num(p.ausstieg))}</div></div>
+      <div><div class="k">Margin</div><div class="v">${fm(r.M)}</div></div><div><div class="k">Geschlossen</div><div class="v">${datum(p.geschlossen)}</div></div></div>
+      ${p.notiz?`<div class="pk-notiz">„${esc(p.notiz)}“</div>`:''}
+      <div class="pk-btns"><button class="btn" data-a="laden" data-id="${p.id}">↗ In Rechner</button><button class="btn" data-a="oeffnen" data-id="${p.id}">↺ Wieder öffnen</button><button class="btn rot" data-a="loeschen" data-id="${p.id}">🗑 Löschen</button></div></div>`;
+  }
+  const warn = r.ratio<=100 ? '<div class="warn" style="margin-top:8px">🚨 Bei diesem Preis wäre die Position liquidiert.</div>' : (isFinite(r.dLiq)&&Math.abs(r.dLiq)<3 ? `<div class="warn" style="margin-top:8px">⚠️ Nur noch ${f(Math.abs(r.dLiq),2)} % bis zur Liquidation.</div>`:'');
+  return `<div class="pk" style="--f:${farbe}">${kopf}<div class="pk-pnl">${sg(r.net,fm(r.net))}<div class="hint" style="margin:0">ROE ${sg(r.roe,f(r.roe,2)+' %')}</div></div></div>
+    <div class="pk-grid">
+      <div><div class="k">Einstieg</div><div class="v">${fp(r.E)}</div></div>
+      <div><div class="k">Liq.-Preis</div><div class="v" style="color:var(--liq)">${r.liq>0?fp(r.liq):'keine'}</div></div>
+      <div><div class="k">Margin</div><div class="v">${fm(r.M)}</div></div>
+      <div><div class="k">Größe (aktuell)</div><div class="v">${fm(r.Q*r.P)}</div></div>
+      <div><div class="k">MMR</div><div class="v">${isFinite(r.ratio)?f(r.ratio,0)+' %':'—'}</div></div>
+      <div><div class="k">Abstand Liq.</div><div class="v">${isFinite(r.dLiq)?f(Math.abs(r.dLiq),2)+' %':'—'}</div></div>
+      <div><div class="k">Take Profit</div><div class="v pos">${r.tp>0?fp(r.tp):'—'}</div></div>
+      <div><div class="k">Stop Loss</div><div class="v neg">${r.sl>0?fp(r.sl):'—'}</div></div>
+    </div>
+    <div class="pk-akt"><span class="hint" style="margin:0;white-space:nowrap">Aktueller Preis</span><input class="inp" inputmode="decimal" data-preis="${p.id}" value="${esc(p.preis)}"></div>
+    ${warn}
+    ${p.notiz?`<div class="pk-notiz">„${esc(p.notiz)}“</div>`:''}
+    <div class="panel hide" id="zu-${p.id}"><label style="margin-top:0">Ausstiegspreis</label><input class="inp" inputmode="decimal" id="aus-${p.id}" value="${esc(p.preis)}">
+      <div class="pk-btns"><button class="btn acc" data-a="zuOk" data-id="${p.id}">✓ Position schließen</button><button class="btn" data-a="zuAbbr" data-id="${p.id}">Abbrechen</button></div></div>
+    <div class="pk-btns"><button class="btn" data-a="laden" data-id="${p.id}">↗ In Rechner</button><button class="btn" data-a="zu" data-id="${p.id}">✓ Schließen</button><button class="btn rot" data-a="loeschen" data-id="${p.id}">🗑 Löschen</button></div></div>`;
+}
+
+function posZeichnen(){
+  const l=posAlle(), offen=l.filter(p=>p.status!=='zu'), zu=l.filter(p=>p.status==='zu');
+  let marg=0, upnl=0; offen.forEach(p=>{ const r=rechnePos(p,num(p.preis)); if(isFinite(r.M))marg+=r.M; if(isFinite(r.net))upnl+=r.net; });
+  let real=0, gew=0; zu.forEach(p=>{ real+=p.ergebnis||0; if(p.ergebnis>0)gew++; });
+  $('posSum').innerHTML = tile('Offene Positionen',offen.length,`${zu.length} geschlossen`)
+    + tile('Margin im Einsatz',fm(marg),'alle offenen')
+    + tile('Offener PnL',sg(upnl,fm(upnl)),'nach Gebühren')
+    + tile('Realisiert',sg(real,fm(real)),'geschlossene Positionen')
+    + tile('Trefferquote',zu.length?f(gew/zu.length*100,0)+' %':'—',`${gew} von ${zu.length} im Plus`)
+    + tile('Gesamt',sg(real+upnl,fm(real+upnl)),'realisiert + offen');
+  const letzte=store.get('hr_sicherung');
+  $('posErinnerung').innerHTML = l.length && (!letzte || Date.now()-new Date(letzte).getTime()>7*864e5)
+    ? `<div class="warn">💡 ${letzte?'Deine letzte Sicherung ist älter als 7 Tage.':'Du hast noch keine Sicherung gemacht.'} Unten unter „Sicherung“ geht das mit einem Tipp.</div>` : '';
+  $('bkInfo').textContent = letzte ? 'Letzte Sicherung: '+datum(letzte) : 'Noch keine Sicherung gemacht.';
+  const zeig=(posFilter==='offen'?offen:zu).slice().sort((a,b)=>(b.geschlossen||b.erstellt).localeCompare(a.geschlossen||a.erstellt));
+  $('posListe').innerHTML = zeig.length ? zeig.map(posKarte).join('')
+    : `<div class="leer">${posFilter==='offen'?'Noch keine offenen Positionen.<br>Im Positions-Rechner auf <b>💾 Position speichern</b> tippen.':'Noch keine geschlossenen Positionen.'}</div>`;
+}
+
+$('posFilter').querySelectorAll('button').forEach(b=>b.onclick=()=>{ posFilter=b.dataset.v; segSet('posFilter',posFilter); posZeichnen(); });
+$('posListe').addEventListener('change',e=>{
+  const id=e.target.dataset.preis; if(!id)return;
+  const l=posAlle(); const p=l.find(x=>x.id===id); if(!p)return; p.preis=e.target.value; posSetzen(l); posZeichnen();
+});
+$('posListe').addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.dataset.preis) e.target.blur(); });
+$('posListe').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]'); if(!b)return; const id=b.dataset.id, a=b.dataset.a;
+  const l=posAlle(); const p=l.find(x=>x.id===id); if(!p)return;
+  if(a==='laden') posInRechner(id);
+  else if(a==='zu'){ $('zu-'+id).classList.remove('hide'); $('aus-'+id).focus(); }
+  else if(a==='zuAbbr') $('zu-'+id).classList.add('hide');
+  else if(a==='zuOk'){ const x=num($('aus-'+id).value); if(!(x>0)){ toast('Bitte einen Ausstiegspreis eingeben.'); return; }
+    p.ausstieg=$('aus-'+id).value; p.ergebnis=rechnePos(p,x).net; p.status='zu'; p.geschlossen=new Date().toISOString(); posSetzen(l);
+    toast(`Geschlossen: ${p.ergebnis>=0?'+':''}${fm(p.ergebnis)}`); posZeichnen(); }
+  else if(a==='oeffnen'){ p.status='offen'; delete p.ausstieg; delete p.ergebnis; delete p.geschlossen; posSetzen(l); toast('Position wieder geöffnet'); posZeichnen(); }
+  else if(a==='loeschen'){
+    if(b.dataset.sicher!=='1'){ b.dataset.sicher='1'; b.textContent='Wirklich löschen?'; setTimeout(()=>{ if(b.isConnected){ b.dataset.sicher=''; b.textContent='🗑 Löschen'; } },3500); return; }
+    posSetzen(l.filter(x=>x.id!==id)); if(geladenId===id)geladenId=null; toast('Position gelöscht'); posZeichnen(); }
+});
+
+// ---------- Sicherung ----------
+function sicherungText(){ return JSON.stringify({app:'Bayazit Hebelrechner',version:1,datum:new Date().toISOString(),positionen:posAlle(),boersen:boerseWerte()},null,1); }
+function gesichert(){ store.set('hr_sicherung',new Date().toISOString()); posZeichnen(); }
+$('bkDatei').onclick=()=>{
+  try{ const blob=new Blob([sicherungText()],{type:'application/json'}); const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download='hebelrechner-sicherung-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    gesichert(); toast('⬇️ Sicherung gespeichert (Ordner „Downloads“)');
+  }catch(e){ toast('Datei geht hier nicht – bitte „Sicherung kopieren“ nutzen.'); }
+};
+$('bkKopie').onclick=async()=>{
+  try{ await navigator.clipboard.writeText(sicherungText()); gesichert(); toast('📋 Sicherung kopiert – z. B. in eine Notiz einfügen'); }
+  catch(e){ $('bkText').value=sicherungText(); $('bkText').closest('details').open=true; $('bkText').select(); toast('Text unten markiert – bitte selbst kopieren'); }
+};
+function sicherungLaden(txt){
+  let o; try{ o=JSON.parse(txt); }catch(e){ toast('Das ist keine gültige Sicherung.'); return; }
+  const neu=Array.isArray(o)?o:o.positionen; if(!Array.isArray(neu)){ toast('In der Sicherung sind keine Positionen.'); return; }
+  const l=posAlle(); let dazu=0, akt=0;
+  neu.forEach(p=>{ if(!p||!p.id||!p.d)return; const i=l.findIndex(x=>x.id===p.id); if(i<0){l.push(p);dazu++;} else {l[i]=p;akt++;} });
+  posSetzen(l);
+  if(o.boersen&&typeof o.boersen==='object'){ const all=Object.assign(boerseWerte(),o.boersen); store.set('hr_boersen',JSON.stringify(all)); }
+  posZeichnen(); toast(`✓ Sicherung geladen: ${dazu} neu, ${akt} aktualisiert`);
+}
+$('bkLaden').onchange=e=>{ const file=e.target.files[0]; if(!file)return; const r=new FileReader(); r.onload=()=>sicherungLaden(r.result); r.readAsText(file); e.target.value=''; };
+$('bkTextLaden').onclick=()=>{ sicherungLaden($('bkText').value); $('bkText').value=''; };
+try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
+
 // ---------- Tabs, Theme, Speichern ----------
-function showTab(t){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); ['rechner','risiko','tabelle','wissen'].forEach(x=>$('t-'+x).classList.toggle('hide',x!==t)); store.set('hr_tab',t); }
+function showTab(t){ document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t)); ['rechner','positionen','risiko','tabelle','wissen'].forEach(x=>$('t-'+x).classList.toggle('hide',x!==t)); store.set('hr_tab',t); if(t==='positionen')posZeichnen(); }
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
 function theme(h){ document.body.classList.toggle('hell',h); $('theme').textContent=h?'🌙 Dunkel':'☀️ Hell'; store.set('hr_theme',h?'hell':'dunkel'); }
 $('theme').onclick=()=>theme(!document.body.classList.contains('hell'));

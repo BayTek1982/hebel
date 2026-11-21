@@ -617,6 +617,7 @@ $('posListe').addEventListener('click',e=>{
 function sicherungText(){ return JSON.stringify({app:'Bayazit Hebelrechner',version:1,datum:new Date().toISOString(),positionen:posAlle(),boersen:boerseWerte()},null,1); }
 function gesichert(){ store.set('hr_sicherung',new Date().toISOString()); posZeichnen(); }
 $('bkDatei').onclick=()=>{
+  if(!/kompassapps\.de$|^localhost$|^$/.test(location.hostname)){ $('bkKopie').onclick(); return; }
   try{ const blob=new Blob([sicherungText()],{type:'application/json'}); const a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download='hebelrechner-sicherung-'+new Date().toISOString().slice(0,10)+'.json';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);

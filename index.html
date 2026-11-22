@@ -205,6 +205,36 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
       <h2>Zielpreise nach ROE</h2>
       <div class="scroll"><table id="roeTab"></table></div>
     </div>
+    <div class="card">
+      <h2>Position anpassen – Was wäre wenn?</h2>
+      <div class="seg" id="adjMode"><button data-v="margin" class="on">+ Margin</button><button data-v="groesser">Vergrößern</button><button data-v="ziel">Wunsch-Liq</button></div>
+
+      <div id="adj-margin">
+        <label>Wie viel Margin willst du nachschießen? (USDT/USDC)</label>
+        <input class="inp" id="adjA" inputmode="decimal" value="50">
+        <div class="chips" id="adjChips" style="margin-top:8px"></div>
+        <div class="hint">Mit Minus (z. B. -20) siehst du, was beim Entnehmen passiert.</div>
+      </div>
+
+      <div id="adj-groesser" class="hide">
+        <label>Zu welchem Preis kaufst du nach?</label>
+        <input class="inp" id="adjPreis" inputmode="decimal" placeholder="leer = aktueller Preis">
+        <label>Nachkauf eingeben als</label>
+        <div class="seg" id="adjArt"><button data-v="margin" class="on">Margin</button><button data-v="groesse">Größe</button><button data-v="menge">Menge</button></div>
+        <input class="inp" id="adjWert" inputmode="decimal" value="50" style="margin-top:8px">
+        <div class="hint" id="adjWertHint"></div>
+      </div>
+
+      <div id="adj-ziel" class="hide">
+        <label>Wo soll der Liquidationspreis liegen?</label>
+        <input class="inp" id="adjZiel" inputmode="decimal" placeholder="z. B. 100.000">
+        <div class="hint">Der Rechner zeigt, wie viel Margin du dafür nachschießen musst – oder wie viel du entnehmen könntest.</div>
+      </div>
+
+      <div class="scroll" style="margin-top:12px"><table id="adjTab"></table></div>
+      <div id="adjWarn"></div>
+      <button class="btn acc" id="adjUebernehmen" style="margin-top:12px">➜ Ergebnis in den Rechner übernehmen</button>
+    </div>
   </div>
 </div>
 </section>
@@ -430,7 +460,7 @@ function calc(){
   out.innerHTML=h; w.innerHTML=warns;
   skala({E:c.E,P,liq,tp:c.tp,sl:c.sl,be});
   roeTabelle(c);
-  tabelle(); risiko();
+  tabelle(); risiko(); adjust();
 }
 
 function skala(o){
@@ -493,6 +523,73 @@ function risiko(){
     $('entry').value=fp(E); $('mark').value=fp(E); $('levNum').value=f(L,0); $('val').value=fm(N); $('sl').value=fp(SL); $('tp').value=isFinite(TP)?fp(TP):''; showTab('rechner'); calc(); };
 }
 
+
+
+// ---------- Position anpassen ----------
+let adjMode='margin', adjArt='margin';
+segInit('adjMode',v=>{ adjMode=v; ['margin','groesser','ziel'].forEach(x=>$('adj-'+x).classList.toggle('hide',x!==v)); });
+segInit('adjArt',v=>adjArt=v);
+['adjA','adjPreis','adjWert','adjZiel'].forEach(i=>$(i).addEventListener('input',adjust));
+$('adjChips').innerHTML=[10,25,50,100].map(x=>`<button class="chip" data-p="${x}">+${x} %</button>`).join('');
+$('adjChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{ const c=core(); if(!c)return; $('adjA').value=fm(c.M*b.dataset.p/100); adjust(); });
+let adjErgebnis=null;
+
+function adjust(){
+  const c=core(); const tab=$('adjTab'), w=$('adjWarn'); adjErgebnis=null;
+  if(!c){ tab.innerHTML=''; w.innerHTML=''; return; }
+  const s=dir==='long'?1:-1, P=c.P>0?c.P:c.E;
+  const vor={E:c.E,Q:c.Q,M:c.M};
+  let nach=null, warn='';
+  if(adjMode==='margin'){
+    const A=num($('adjA').value)||0; nach={E:c.E,Q:c.Q,M:c.M+A};
+    if(c.M+A<=0) warn+='<div class="warn">🚨 So viel Margin kannst du nicht entnehmen.</div>';
+    else if(A<0 && c.M+A<c.IM) warn+='<div class="warn">⚠️ Die Börse lässt meist nur Entnehmen bis zur Anfangsmargin zu – weniger geht oft nicht.</div>';
+  } else if(adjMode==='groesser'){
+    const P2=num($('adjPreis').value)>0?num($('adjPreis').value):P, V=num($('adjWert').value)||0;
+    let addN,addQ; if(adjArt==='margin'){addN=V*c.L;addQ=addN/P2;} else if(adjArt==='groesse'){addN=V;addQ=addN/P2;} else {addQ=V;addN=addQ*P2;}
+    const addM=addN/c.L;
+    $('adjWertHint').textContent=`Nachkauf: Größe ${fm(addN)} · Menge ${fq(addQ)} · Margin ${fm(addM)} (bei ${f(c.L,0)}x) zum Preis ${fp(P2)}`;
+    const Qn=c.Q+addQ; nach={E:(c.Q*c.E+addQ*P2)/Qn,Q:Qn,M:c.M+addM};
+    if((P2-c.E)*s<0) warn+='<div class="warn">ℹ️ Du kaufst im Verlust nach (Verbilligen): Der Durchschnittspreis wird besser, die Position aber größer.</div>';
+    else if((P2-c.E)*s>0) warn+='<div class="warn">ℹ️ Du kaufst im Gewinn nach (Pyramidisieren): Der Durchschnittspreis rückt näher an den aktuellen Preis.</div>';
+  } else {
+    const T=num($('adjZiel').value);
+    if(!(T>0)){ tab.innerHTML='<tr><td class="hint">Bitte einen Wunsch-Liquidationspreis eingeben.</td></tr>'; w.innerHTML=''; return; }
+    if(dir==='long'&&T>=P || dir==='short'&&T<=P){ tab.innerHTML=''; w.innerHTML=`<div class="warn">⚠️ Bei ${dir==='long'?'Long muss der Liquidationspreis unter':'Short muss der Liquidationspreis über'} dem aktuellen Preis liegen.</div>`; return; }
+    const Mreq= dir==='long' ? c.Q*c.E - T*c.Q*(1-c.mmr) : T*c.Q*(1+c.mmr) - c.Q*c.E;
+    const diff=Mreq-c.M; nach={E:c.E,Q:c.Q,M:Math.max(Mreq,0)};
+    warn+= diff>=0 ? `<div class="warn ok">➕ Dafür musst du <b>${fm(diff)}</b> Margin nachschießen.</div>`
+                   : `<div class="warn ok">➖ Der Liquidationspreis liegt schon weiter weg. Du könntest bis zu <b>${fm(-diff)}</b> Margin entnehmen.</div>`;
+  }
+  const werte=x=>{ const liq=liqPrice(dir,x.E,x.Q,x.M,c.mmr), pnl=x.Q*(P-x.E)*s;
+    return {E:x.E,Q:x.Q,N:x.Q*P,M:x.M,liq,dist:liq>0?(liq-P)/P*100:NaN,ratio:(x.M+pnl)/(x.Q*P*c.mmr)*100,pnl,hebel:x.Q*P/x.M}; };
+  const a=werte(vor), b=werte(nach);
+  const zeile=(name,va,vb,fmt,besserHoeher)=>{ const d=vb-va; let cls='';
+    if(isFinite(d)&&Math.abs(d)>1e-9&&besserHoeher!=null) cls=(d>0)===besserHoeher?'pos':'neg';
+    return `<tr><td>${name}</td><td>${fmt(va)}</td><td>${fmt(vb)}</td><td class="${cls}">${isFinite(d)&&Math.abs(d)>1e-9?(d>0?'+':'')+fmt(d):'–'}</td></tr>`; };
+  const liqFmt=v=>v>0?fp(v):'keine';
+  tab.innerHTML='<tr><th></th><th>Vorher</th><th>Nachher</th><th>Änderung</th></tr>'
+    + `<tr><td><b>Liq.-Preis</b></td><td style="color:var(--liq)">${liqFmt(a.liq)}</td><td style="color:var(--liq);font-weight:800">${liqFmt(b.liq)}</td><td>${a.liq>0&&b.liq>0&&Math.abs(b.liq-a.liq)>a.liq*1e-7?(b.liq-a.liq>0?'+':'')+fp(b.liq-a.liq):'–'}</td></tr>`
+    + zeile('Abstand Liq.',Math.abs(a.dist),Math.abs(b.dist),v=>isFinite(v)?f(v,2)+' %':'—',true)
+    + zeile('Ø Einstieg',a.E,b.E,fp,null)
+    + zeile('Menge',a.Q,b.Q,fq,null)
+    + zeile('Größe (aktuell)',a.N,b.N,fm,null)
+    + zeile('Margin',a.M,b.M,fm,null)
+    + zeile('Echter Hebel',a.hebel,b.hebel,v=>isFinite(v)?f(v,2)+'x':'—',false)
+    + zeile('MMR',a.ratio,b.ratio,v=>isFinite(v)?f(v,0)+' %':'—',true)
+    + zeile('PnL (jetzt)',a.pnl,b.pnl,fm,true);
+  if(adjMode==='groesser' && b.liq>0 && a.liq>0 && Math.abs(b.dist)<Math.abs(a.dist)) warn+=`<div class="warn">⚠️ Durch das Vergrößern rückt die Liquidation näher: nur noch ${f(Math.abs(b.dist),2)} % Abstand.</div>`;
+  if(b.ratio<=100) warn+='<div class="warn">🚨 Nach der Änderung wäre die Position beim aktuellen Preis liquidiert.</div>';
+  w.innerHTML=warn; adjErgebnis=nach;
+}
+$('adjUebernehmen').onclick=()=>{
+  const c=core(); if(!c||!adjErgebnis){ toast('Nichts zum Übernehmen.'); return; }
+  const n=adjErgebnis;
+  mode='menge'; segSet('mode','menge');
+  $('entry').value=fp(n.E); $('val').value=fq(n.Q); $('extra').value=fm(n.M - n.Q*n.E/c.L);
+  $('adjA').value='0'; $('adjZiel').value=''; calc(); window.scrollTo({top:0,behavior:'smooth'});
+  toast('✓ Übernommen'+(geladenId?' – unter „Position speichern“ → „Aktualisieren“ sichern':''));
+};
 
 // ---------- Meine Positionen ----------
 const POS_KEY='hr_positionen';

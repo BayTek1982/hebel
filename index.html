@@ -120,6 +120,14 @@ select.inp{appearance:auto}
 .oc-erg{margin-top:10px;font:600 13px "JetBrains Mono";color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px;line-height:1.7}
 .oc-text{white-space:pre-wrap;font:12px "JetBrains Mono";color:var(--muted);max-height:180px;overflow:auto;margin-top:6px}
 #ocrKarte.drag{outline:2px dashed var(--acc);outline-offset:4px}
+.oc-kopf img,.pk-bild{cursor:zoom-in}
+.pk-bild{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);float:right;margin:0 0 6px 10px}
+.lupe-tipp{font-size:11px;color:var(--muted);text-align:center;margin-top:4px}
+#lupe{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:flex;flex-direction:column}
+#lupe .leiste{display:flex;gap:8px;justify-content:flex-end;padding:10px;padding-top:max(10px,env(safe-area-inset-top))}
+#lupe .leiste .btn{background:#1a212b;color:#fff;border-color:#333;font-size:16px;min-width:46px}
+#lupe .flaeche{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y pinch-zoom}
+#lupe img{display:block;margin:0 auto;max-width:none;transition:width .15s}
 .hide{display:none!important}
 footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
 </style>
@@ -356,6 +364,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
 </div>
 </section>
 
+<div id="lupe" class="hide"><div class="leiste"><span id="lupeZoom" class="mono" style="color:#aaa;align-self:center;margin-right:auto;padding-left:6px">100 %</span><button class="btn" id="lupeMinus">−</button><button class="btn" id="lupePlus">+</button><button class="btn" id="lupeZu">✕</button></div><div class="flaeche" id="lupeFlaeche"><img id="lupeBild" alt="Screenshot groß"></div></div>
 <div id="toast"></div>
 <footer class="mono">Bayazit Hebelrechner · Kompass Dark</footer>
 </div>
@@ -675,11 +684,13 @@ function bildVorbereiten(file){
       const gr=Math.max(img.width,img.height), sk=Math.max(0.5,Math.min(1.5,2600/gr));
       const w=Math.round(img.width*sk), h=Math.round(img.height*sk);
       const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const cx=cv.getContext('2d',{willReadFrequently:true});
+      const kc=document.createElement('canvas'), ks=Math.min(1,900/gr); kc.width=Math.round(img.width*ks); kc.height=Math.round(img.height*ks);
+      kc.getContext('2d').drawImage(img,0,0,kc.width,kc.height); let klein=''; try{ klein=kc.toDataURL('image/jpeg',0.72); }catch(e){}
       cx.drawImage(img,0,0,w,h); const id=cx.getImageData(0,0,w,h), d=id.data;
       let summe=0; for(let i=0;i<d.length;i+=4){ const v=Math.max(d[i],d[i+1],d[i+2]); d[i]=v; summe+=v; }
       const dunkel=summe/(d.length/4)<128;
       for(let i=0;i<d.length;i+=4){ let v=d[i]; if(dunkel)v=255-v; v=v<150?0:255; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
-      cx.putImageData(id,0,0); ok({cv,url});
+      cx.putImageData(id,0,0); ok({cv,url,klein});
     };
     img.onerror=()=>err(new Error('Bild konnte nicht geöffnet werden')); img.src=url;
   });
@@ -697,19 +708,19 @@ async function ocrStarten(files){
       else if(m.status) ocrStatus('⏳ Texterkennung wird vorbereitet … (beim ersten Mal ca. 10 MB, danach schneller)'); }});
     await worker.setParameters({tessedit_pageseg_mode:(Tesseract.PSM&&Tesseract.PSM.SPARSE_TEXT)||'11'});
     for(ocrI=0;ocrI<files.length;ocrI++){
-      const {cv,url}=await bildVorbereiten(files[ocrI]);
+      const {cv,url,klein}=await bildVorbereiten(files[ocrI]);
       const {data}=await worker.recognize(cv);
-      ocrKarte(ocrAuswerten(data.text||''),url,data.text||'');
+      ocrKarte(ocrAuswerten(data.text||''),url,data.text||'',klein);
     }
     ocrStatus(`✓ ${files.length===1?'Bild':files.length+' Bilder'} gelesen – bitte die Werte prüfen und speichern.`);
   }catch(e){ ocrStatus('⚠️ Fehler bei der Texterkennung: '+esc(e&&e.message||e)+'. Bitte nochmal versuchen.'); }
   finally{ if(worker){ try{ await worker.terminate(); }catch(e){} } }
 }
-function ocrKarte(r,url,text){
+function ocrKarte(r,url,text,klein){
   const n=++ocrNr, id=x=>`oc${n}-${x}`;
   const opt=(v,t,sel)=>`<option value="${v}" ${sel?'selected':''}>${t}</option>`;
   const el=document.createElement('div'); el.className='oc'; el.id='oc'+n;
-  el.innerHTML=`<div class="oc-kopf"><img src="${url}" alt="Screenshot"><div style="flex:1">
+  el.innerHTML=`<div class="oc-kopf"><div><img src="${url}" alt="Screenshot" data-lupe="${url}"><div class="lupe-tipp">🔍 antippen</div></div><div style="flex:1">
       <div class="pk-name">${esc(r.coin||'Unbekannt')}</div>
       <div class="hint" style="margin-top:2px">${esc(r.hinweis)}</div></div></div>
     <div class="oc-grid">
@@ -723,6 +734,7 @@ function ocrKarte(r,url,text){
       <div><label>oder Margin</label><input class="inp" id="${id('g')}" inputmode="decimal" placeholder="USDT"></div>
     </div>
     <label>Notiz (optional)</label><input class="inp" id="${id('n')}" value="aus Screenshot" style="font-family:Inter;font-size:15px">
+    ${klein?`<label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="${id('bs')}" checked style="width:18px;height:18px;accent-color:var(--acc)"> Bild bei der Position mitspeichern</label>`:''}
     <div class="oc-erg" id="${id('erg')}"></div>
     <details><summary>Erkannter Text anzeigen</summary><div class="oc-text">${esc(text)}</div></details>
     <div class="pk-btns"><button class="btn acc" data-o="ok">✓ Als Position speichern</button><button class="btn" data-o="weg">Verwerfen</button></div>`;
@@ -746,7 +758,7 @@ function ocrKarte(r,url,text){
     if(!(x.L>0)){ toast('Bitte den Hebel eintragen.'); return; }
     const l=posAlle();
     l.push({id:'p'+Date.now()+Math.floor(Math.random()*1000),coin:($(id('c')).value||'COIN').trim().toUpperCase(),notiz:$(id('n')).value.trim(),
-      erstellt:new Date().toISOString(),status:'offen',quelle:'screenshot',preis:x.P>0?fx(x.P):fx(x.E),
+      erstellt:new Date().toISOString(),status:'offen',quelle:'screenshot',bild:($(id('bs'))&&!$(id('bs')).checked)?'':(klein||''),preis:x.P>0?fx(x.P):fx(x.E),
       d:{dir:x.dr,mode:'menge',boerse:x.b,entry:fx(x.E),mark:x.P>0?fx(x.P):'',levNum:f(x.L,x.L%1?1:0),val:fq(x.Q),tp:'',sl:'',extra:'0',mmr:x.def.mmr,fee:x.def.fee}});
     posSetzen(l); el.remove(); URL.revokeObjectURL(url); posFilter='offen'; segSet('posFilter','offen'); posZeichnen();
     toast('💾 Position aus Screenshot gespeichert'); if(!$('ocrListe').children.length) ocrStatus('');
@@ -768,12 +780,34 @@ async function geteilteBilder(){
 }
 if('serviceWorker' in navigator && /kompassapps\.de$/.test(location.hostname)){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }
 
+
+// ---------- Lupe: Bild groß ansehen ----------
+let lupeZoom=1;
+function lupeSetzen(z){ lupeZoom=Math.max(1,Math.min(4,z)); const fl=$('lupeFlaeche'); $('lupeBild').style.width=(fl.clientWidth*lupeZoom)+'px'; $('lupeZoom').textContent=Math.round(lupeZoom*100)+' %'; }
+function lupeAuf(src){ $('lupeBild').src=src; $('lupe').classList.remove('hide'); document.body.style.overflow='hidden'; requestAnimationFrame(()=>lupeSetzen(1)); }
+function lupeZu(){ $('lupe').classList.add('hide'); document.body.style.overflow=''; $('lupeBild').removeAttribute('src'); }
+document.addEventListener('click',e=>{ const im=e.target.closest('[data-lupe]'); if(im){ e.preventDefault(); lupeAuf(im.dataset.lupe); } });
+$('lupePlus').onclick=()=>lupeSetzen(lupeZoom+0.5); $('lupeMinus').onclick=()=>lupeSetzen(lupeZoom-0.5); $('lupeZu').onclick=lupeZu;
+$('lupeBild').addEventListener('dblclick',()=>lupeSetzen(lupeZoom>1?1:2.5));
+let lupeTipp=0; $('lupeBild').addEventListener('touchend',e=>{ const t=Date.now(); if(t-lupeTipp<300){ e.preventDefault(); lupeSetzen(lupeZoom>1?1:2.5); } lupeTipp=t; });
+$('lupeFlaeche').addEventListener('click',e=>{ if(e.target.id==='lupeFlaeche') lupeZu(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('lupe').classList.contains('hide')) lupeZu(); });
+window.addEventListener('resize',()=>{ if(!$('lupe').classList.contains('hide')) lupeSetzen(lupeZoom); });
+
 // ---------- Meine Positionen ----------
 const POS_KEY='hr_positionen';
 let posFilter='offen', geladenId=null;
 function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('an'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('an'),2600); }
 function posAlle(){ try{ const l=JSON.parse(store.get(POS_KEY)||'[]'); return Array.isArray(l)?l:[]; }catch(e){ return []; } }
-function posSetzen(l){ store.set(POS_KEY,JSON.stringify(l)); }
+function posSetzen(l){
+  try{ localStorage.setItem(POS_KEY,JSON.stringify(l)); }
+  catch(e){
+    try{ const ohne=l.map((p,i)=>i===l.length-1?p:Object.assign({},p,{bild:''})); localStorage.setItem(POS_KEY,JSON.stringify(ohne));
+      toast('⚠️ Speicher fast voll – Bilder älterer Positionen wurden entfernt. Bitte Sicherung machen.'); }
+    catch(e2){ try{ localStorage.setItem(POS_KEY,JSON.stringify(l.map(p=>Object.assign({},p,{bild:''})))); toast('⚠️ Speicher voll – Bilder wurden entfernt, Positionen sind gespeichert.'); }
+      catch(e3){ toast('🚨 Speichern nicht möglich – Speicher voll. Bitte alte Positionen löschen.'); } }
+  }
+}
 function esc(t){ return String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function datum(iso){ try{ return new Date(iso).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
 function feldDaten(){ const d={dir,mode,boerse}; ['entry','mark','levNum','val','tp','sl','extra','mmr','fee'].forEach(i=>d[i]=$(i).value); return d; }
@@ -817,7 +851,8 @@ function posInRechner(id){
 function posKarte(p){
   const r=rechnePos(p, p.status==='zu'? num(p.ausstieg) : num(p.preis));
   const d=p.d, farbe=d.dir==='long'?'var(--long)':'var(--short)';
-  const kopf=`<div class="pk-top"><div><div class="pk-name">${esc(p.coin)}</div>
+  const bildHtml=p.bild?`<img class="pk-bild" src="${p.bild}" data-lupe="${p.bild}" alt="Screenshot">`:'';
+  const kopf=`${bildHtml}<div class="pk-top"><div><div class="pk-name">${esc(p.coin)}</div>
     <span class="bd ${d.dir}">${d.dir==='long'?'▲ Long':'▼ Short'}</span><span class="bd">${esc(BOERSEN[d.boerse]?.name||d.boerse)}</span><span class="bd">${f(r.L,r.L%1?1:0)}x</span><span class="bd">${datum(p.erstellt)}</span></div>`;
   if(p.status==='zu'){
     const e=p.ergebnis;

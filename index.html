@@ -110,6 +110,16 @@ tr.cur td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .leer{text-align:center;color:var(--muted);padding:24px 8px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:var(--panel);border:1px solid var(--acc);color:var(--text);padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;box-shadow:var(--shadow);transition:transform .25s;z-index:50;max-width:90vw}
 #toast.an{transform:translateX(-50%) translateY(0)}
+.oc{background:var(--panel2);border:1px solid var(--acc);border-radius:14px;padding:12px;margin-top:12px}
+.oc-kopf{display:flex;gap:12px;align-items:flex-start}
+.oc-kopf img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line);flex:0 0 auto}
+.oc-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.oc-grid label{margin:8px 0 4px}
+.oc-grid .inp,.oc-grid select{padding:9px 10px;font-size:15px}
+select.inp{appearance:auto}
+.oc-erg{margin-top:10px;font:600 13px "JetBrains Mono";color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 10px;line-height:1.7}
+.oc-text{white-space:pre-wrap;font:12px "JetBrains Mono";color:var(--muted);max-height:180px;overflow:auto;margin-top:6px}
+#ocrKarte.drag{outline:2px dashed var(--acc);outline-offset:4px}
 .hide{display:none!important}
 footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
 </style>
@@ -247,6 +257,16 @@ footer{color:var(--muted);font-size:12px;text-align:center;margin-top:20px}
     <div class="bento" id="posSum"></div>
     <div id="posErinnerung"></div>
   </div>
+  <div class="card" id="ocrKarte">
+    <h2>Aus Screenshot einlesen</h2>
+    <div class="hint" style="margin-top:0">Teilen-Bild aus <b>BingX, Bitunix oder OKX</b> auswählen – die App liest Coin, Richtung, Hebel, Preise und PnL und berechnet Menge und Margin. Die Erkennung läuft nur auf deinem Gerät, das Bild wird nirgends hochgeladen.</div>
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+      <label class="btn acc" style="margin:0;display:inline-block">📷 Screenshot auswählen<input type="file" id="ocrDatei" accept="image/*" multiple class="hide"></label>
+      <span class="hint" style="margin:0">oder am PC: Bild hier hineinziehen / mit Strg+V einfügen</span>
+    </div>
+    <div class="hint" id="ocrStatus"></div>
+    <div id="ocrListe"></div>
+  </div>
   <div class="card">
     <h2>Meine Positionen</h2>
     <div class="seg" id="posFilter"><button data-v="offen" class="on">Offen</button><button data-v="zu">Geschlossen</button></div>
@@ -353,7 +373,8 @@ function num(s){
   const v=parseFloat(s); return neg?-v:v;
 }
 function f(v,d){ if(!isFinite(v))return '—'; return v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d}); }
-function fp(v){ if(!isFinite(v))return '—'; const a=Math.abs(v); const d=a>=1000?1:a>=10?2:a>=1?3:a>=0.01?5:7; return f(v,d); }
+function fp(v){ if(!isFinite(v))return '—'; const a=Math.abs(v); const d=a>=10000?1:a>=10?2:a>=1?4:a>=0.01?5:7; return f(v,d); }
+function fx(v){ return isFinite(v)?v.toLocaleString('de-DE',{maximumFractionDigits:8}):''; }
 function fm(v){ return f(v,2); }
 function fq(v){ if(!isFinite(v))return '—'; const a=Math.abs(v); return f(v,a>=100?2:a>=1?4:6); }
 function sg(v,txt){ return `<span class="${v>=0?'pos':'neg'}">${v>=0?'+':''}${txt}</span>`; }
@@ -591,6 +612,162 @@ $('adjUebernehmen').onclick=()=>{
   toast('✓ Übernommen'+(geladenId?' – unter „Position speichern“ → „Aktualisieren“ sichern':''));
 };
 
+// ---------- Screenshot-Erkennung: Text auswerten ----------
+function ocrAuswerten(text){
+  const zeilen=text.split(/\r?\n/).map(z=>z.replace(/[|!¦]/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+  const alles=zeilen.join('\n');
+  const r={boerse:null,coin:'',dir:null,lev:null,entry:null,mark:null,pnl:null,pct:null};
+  // Börse
+  if(/bitunix/i.test(alles)) r.boerse='bitunix';
+  else if(/\bokx\b|richtpreis|x-?perp|empfehlungscode|offene position/i.test(alles)) r.boerse='okx';
+  else if(/bing\s?x|unrealized pnl|last price/i.test(alles)) r.boerse='bingx';
+  // Coin
+  const m=alles.match(/\b([A-Z0-9]{2,20}?)[-\/ ]?(USDT|USDC|USD)\b/);
+  if(m) r.coin=(m[1]+m[2]).toUpperCase();
+  // Richtung
+  if(/\bshort\b/i.test(alles)) r.dir='short'; else if(/\blong\b/i.test(alles)) r.dir='long';
+  // Hebel
+  const h=alles.match(/(?:^|\s)(\d{1,3}(?:[.,]\d)?)\s?[xX](?=\s|$)/m); if(h) r.lev=num(h[1]);
+  // Preise mit Beschriftung
+  const NUM='([+-]?\\d[\\d.,]*)';
+  const L_ENTRY='entry price|einstiegspreis|avg\\.? price|eröffnungspreis|durchschnittspreis|open price|einstieg';
+  const L_MARK='last price|mark price|aktueller preis|richtpreis|markpreis|letzter preis|current price|marktpreis';
+  const warte=[];
+  for(const z of zeilen){
+    const e=z.match(new RegExp('(?:'+L_ENTRY+')\\s*:?\\s*'+NUM,'i'));
+    const k=z.match(new RegExp('(?:'+L_MARK+')\\s*:?\\s*'+NUM,'i'));
+    if(e&&r.entry==null) r.entry=num(e[1]);
+    if(k&&r.mark==null) r.mark=num(k[1]);
+    if(!e&&!k){
+      const lab=[]; const re=new RegExp(L_ENTRY+'|'+L_MARK,'ig'); let x;
+      while((x=re.exec(z))) lab.push(new RegExp('^(?:'+L_ENTRY+')$','i').test(x[0])?'entry':'mark');
+      if(lab.length){ warte.push(...lab); continue; }
+      const nur=z.match(/^[+-]?\d[\d.,]*(?:\s+[+-]?\d[\d.,]*)*$/);
+      if(nur&&warte.length){ z.split(' ').forEach(t=>{ const w=warte.shift(); if(w&&r[w]==null) r[w]=num(t); }); }
+    }
+  }
+  // PnL in USDT / Prozent (mit Vorzeichen)
+  const p=alles.match(/([+-])\s?(\d[\d.,]*)\s*U(?:SDT|SDC|SD)?\b/); if(p) r.pnl=num(p[1]+p[2]);
+  const q=alles.match(/([+-])\s?(\d[\d.,]*)\s*[%@]/); if(q) r.pct=num(q[1]+q[2]);
+  // Ableiten: Menge, Größe, Margin
+  r.menge=null; r.margin=null; r.hinweis='';
+  const diff=(r.entry>0&&r.mark>0)?Math.abs(r.mark-r.entry):0;
+  if(r.pnl!=null&&diff>r.entry*0.002){ r.menge=Math.abs(r.pnl)/diff; r.hinweis='Menge aus PnL und Preisen berechnet'; }
+  else if(r.pnl!=null&&r.pct){ r.margin=Math.abs(r.pnl/r.pct*100); if(r.lev&&r.entry) r.menge=r.margin*r.lev/r.entry; r.hinweis='Margin aus PnL in USDT und Prozent berechnet'; }
+  if(r.menge&&r.lev&&r.entry&&r.margin==null) r.margin=r.menge*r.entry/r.lev;
+  if(!r.menge) r.hinweis='Die Größe steht nicht im Bild – bitte Menge oder Margin selbst eintragen.';
+  return r;
+}
+
+// ---------- Screenshot-Erkennung: Bild lesen ----------
+let tessLaden=null, ocrI=0, ocrN=0, ocrNr=0;
+function ocrStatus(t){ $('ocrStatus').innerHTML=t; }
+function tesseractLaden(){
+  if(window.Tesseract) return Promise.resolve(); if(tessLaden) return tessLaden;
+  tessLaden=new Promise((ok,err)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    sc.onload=ok; sc.onerror=()=>{ tessLaden=null; err(new Error('Laden fehlgeschlagen')); }; document.head.appendChild(sc); });
+  return tessLaden;
+}
+function bildVorbereiten(file){
+  return new Promise((ok,err)=>{
+    const url=URL.createObjectURL(file), img=new Image();
+    img.onload=()=>{
+      const gr=Math.max(img.width,img.height), sk=Math.max(0.5,Math.min(1.5,2600/gr));
+      const w=Math.round(img.width*sk), h=Math.round(img.height*sk);
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const cx=cv.getContext('2d',{willReadFrequently:true});
+      cx.drawImage(img,0,0,w,h); const id=cx.getImageData(0,0,w,h), d=id.data;
+      let summe=0; for(let i=0;i<d.length;i+=4){ const v=Math.max(d[i],d[i+1],d[i+2]); d[i]=v; summe+=v; }
+      const dunkel=summe/(d.length/4)<128;
+      for(let i=0;i<d.length;i+=4){ let v=d[i]; if(dunkel)v=255-v; v=v<150?0:255; d[i]=d[i+1]=d[i+2]=v; d[i+3]=255; }
+      cx.putImageData(id,0,0); ok({cv,url});
+    };
+    img.onerror=()=>err(new Error('Bild konnte nicht geöffnet werden')); img.src=url;
+  });
+}
+async function ocrStarten(files){
+  files=[...files].filter(f=>f&&/^image\//.test(f.type||'image/')); if(!files.length) return;
+  showTab('positionen'); $('ocrKarte').scrollIntoView({behavior:'smooth',block:'start'});
+  ocrStatus('⏳ Texterkennung wird geladen …');
+  try{ await tesseractLaden(); }
+  catch(e){ ocrStatus('⚠️ Die Texterkennung konnte nicht geladen werden. Bitte Internetverbindung prüfen. In der Claude-Vorschau funktioniert sie nicht – nutze <b>hebel.kompassapps.de</b>.'); return; }
+  let worker; ocrN=files.length;
+  try{
+    worker=await Tesseract.createWorker('eng',1,{logger:m=>{
+      if(m.status==='recognizing text') ocrStatus(`⏳ Bild ${ocrI+1} von ${ocrN} wird gelesen … ${Math.round((m.progress||0)*100)} %`);
+      else if(m.status) ocrStatus('⏳ Texterkennung wird vorbereitet … (beim ersten Mal ca. 10 MB, danach schneller)'); }});
+    await worker.setParameters({tessedit_pageseg_mode:(Tesseract.PSM&&Tesseract.PSM.SPARSE_TEXT)||'11'});
+    for(ocrI=0;ocrI<files.length;ocrI++){
+      const {cv,url}=await bildVorbereiten(files[ocrI]);
+      const {data}=await worker.recognize(cv);
+      ocrKarte(ocrAuswerten(data.text||''),url,data.text||'');
+    }
+    ocrStatus(`✓ ${files.length===1?'Bild':files.length+' Bilder'} gelesen – bitte die Werte prüfen und speichern.`);
+  }catch(e){ ocrStatus('⚠️ Fehler bei der Texterkennung: '+esc(e&&e.message||e)+'. Bitte nochmal versuchen.'); }
+  finally{ if(worker){ try{ await worker.terminate(); }catch(e){} } }
+}
+function ocrKarte(r,url,text){
+  const n=++ocrNr, id=x=>`oc${n}-${x}`;
+  const opt=(v,t,sel)=>`<option value="${v}" ${sel?'selected':''}>${t}</option>`;
+  const el=document.createElement('div'); el.className='oc'; el.id='oc'+n;
+  el.innerHTML=`<div class="oc-kopf"><img src="${url}" alt="Screenshot"><div style="flex:1">
+      <div class="pk-name">${esc(r.coin||'Unbekannt')}</div>
+      <div class="hint" style="margin-top:2px">${esc(r.hinweis)}</div></div></div>
+    <div class="oc-grid">
+      <div><label>Börse</label><select class="inp" id="${id('b')}">${Object.keys(BOERSEN).map(k=>opt(k,BOERSEN[k].name,k===(r.boerse||boerse))).join('')}</select></div>
+      <div><label>Coin</label><input class="inp" id="${id('c')}" value="${esc(r.coin)}" autocapitalize="characters"></div>
+      <div><label>Richtung</label><select class="inp" id="${id('d')}">${opt('long','▲ Long',r.dir!=='short')}${opt('short','▼ Short',r.dir==='short')}</select></div>
+      <div><label>Hebel</label><input class="inp" id="${id('l')}" inputmode="decimal" value="${r.lev?f(r.lev,r.lev%1?1:0):''}"></div>
+      <div><label>Einstiegspreis</label><input class="inp" id="${id('e')}" inputmode="decimal" value="${r.entry?fx(r.entry):''}"></div>
+      <div><label>Aktueller Preis</label><input class="inp" id="${id('m')}" inputmode="decimal" value="${r.mark?fx(r.mark):''}"></div>
+      <div><label>Menge (Coins)</label><input class="inp" id="${id('q')}" inputmode="decimal" value="${r.menge?fq(r.menge):''}" placeholder="z. B. 100"></div>
+      <div><label>oder Margin</label><input class="inp" id="${id('g')}" inputmode="decimal" placeholder="USDT"></div>
+    </div>
+    <label>Notiz (optional)</label><input class="inp" id="${id('n')}" value="aus Screenshot" style="font-family:Inter;font-size:15px">
+    <div class="oc-erg" id="${id('erg')}"></div>
+    <details><summary>Erkannter Text anzeigen</summary><div class="oc-text">${esc(text)}</div></details>
+    <div class="pk-btns"><button class="btn acc" data-o="ok">✓ Als Position speichern</button><button class="btn" data-o="weg">Verwerfen</button></div>`;
+  $('ocrListe').prepend(el);
+  const wert=x=>num($(id(x)).value);
+  const rechne=()=>{
+    const E=wert('e'),L=wert('l')||1,P=wert('m'); let Q=wert('q'); const G=wert('g');
+    if(!(Q>0)&&G>0&&E>0) Q=G*L/E;
+    if(!(E>0&&Q>0)){ $(id('erg')).innerHTML='Bitte Einstieg und Menge (oder Margin) eintragen.'; return null; }
+    const b=$(id('b')).value, def=Object.assign({},BOERSEN[b],boerseWerte()[b]||{}), mmr=num(def.mmr)/100, fee=num(def.fee)/100;
+    const dr=$(id('d')).value, N=Q*E, M=N/L, liq=liqPrice(dr,E,Q,M,mmr), s=dr==='long'?1:-1, pnl=P>0?Q*(P-E)*s:NaN;
+    $(id('erg')).innerHTML=`Größe ${fm(N)} · Margin ${fm(M)}<br>Liq.-Preis <span style="color:var(--liq)">${liq>0?fp(liq):'keine'}</span>`+(isFinite(pnl)?` · PnL ${sg(pnl,fm(pnl))} (${sg(pnl/M*100,f(pnl/M*100,1)+' %')})`:'');
+    return {E,L,P,Q,b,def,dr};
+  };
+  el.addEventListener('input',e=>{ if(e.target.id===id('g')&&e.target.value) $(id('q')).value=''; rechne(); });
+  el.addEventListener('change',rechne); rechne();
+  el.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-o]'); if(!b)return;
+    if(b.dataset.o==='weg'){ el.remove(); URL.revokeObjectURL(url); return; }
+    const x=rechne(); if(!x){ toast('Bitte Einstieg und Menge (oder Margin) eintragen.'); return; }
+    if(!(x.L>0)){ toast('Bitte den Hebel eintragen.'); return; }
+    const l=posAlle();
+    l.push({id:'p'+Date.now()+Math.floor(Math.random()*1000),coin:($(id('c')).value||'COIN').trim().toUpperCase(),notiz:$(id('n')).value.trim(),
+      erstellt:new Date().toISOString(),status:'offen',quelle:'screenshot',preis:x.P>0?fx(x.P):fx(x.E),
+      d:{dir:x.dr,mode:'menge',boerse:x.b,entry:fx(x.E),mark:x.P>0?fx(x.P):'',levNum:f(x.L,x.L%1?1:0),val:fq(x.Q),tp:'',sl:'',extra:'0',mmr:x.def.mmr,fee:x.def.fee}});
+    posSetzen(l); el.remove(); URL.revokeObjectURL(url); posFilter='offen'; segSet('posFilter','offen'); posZeichnen();
+    toast('💾 Position aus Screenshot gespeichert'); if(!$('ocrListe').children.length) ocrStatus('');
+  });
+}
+$('ocrDatei').onchange=e=>{ ocrStarten(e.target.files); e.target.value=''; };
+document.addEventListener('paste',e=>{ const fs=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.type.startsWith('image/')).map(i=>i.getAsFile()); if(fs.length){ e.preventDefault(); ocrStarten(fs); } });
+['dragover','dragenter'].forEach(t=>$('ocrKarte').addEventListener(t,e=>{ e.preventDefault(); $('ocrKarte').classList.add('drag'); }));
+['dragleave','drop'].forEach(t=>$('ocrKarte').addEventListener(t,()=>$('ocrKarte').classList.remove('drag')));
+$('ocrKarte').addEventListener('drop',e=>{ e.preventDefault(); ocrStarten(e.dataTransfer.files); });
+// Über das Teilen-Menü geschickte Bilder abholen
+async function geteilteBilder(){
+  if(!/geteilt/.test(location.search)) return;
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  try{ const c=await caches.open('hr-geteilt'), keys=await c.keys(), files=[];
+    for(const k of keys){ const res=await c.match(k); const bl=await res.blob(); files.push(new File([bl],'geteilt',{type:bl.type||'image/png'})); await c.delete(k); }
+    if(files.length) ocrStarten(files); else { showTab('positionen'); ocrStatus('⚠️ Es ist kein Bild angekommen. Bitte nochmal teilen.'); }
+  }catch(e){ ocrStatus('⚠️ Das geteilte Bild konnte nicht geöffnet werden.'); }
+}
+if('serviceWorker' in navigator && /kompassapps\.de$/.test(location.hostname)){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }
+
 // ---------- Meine Positionen ----------
 const POS_KEY='hr_positionen';
 let posFilter='offen', geladenId=null;
@@ -755,6 +932,7 @@ $('reset').onclick=()=>{ dir='long'; segSet('dir','long'); mode='margin'; segSet
 theme(store.get('hr_theme')==='hell');
 load(); boerseLaden(boerse); showTab(store.get('hr_tab')||'rechner');
 if(!store.get('hr_state')) $('bsp').onclick(); else calc();
+geteilteBilder();
 </script>
 </body>
 </html>
